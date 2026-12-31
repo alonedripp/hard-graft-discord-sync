@@ -1,0 +1,45 @@
+name: Discord updates
+
+# Checks hardgraftuk.co.uk for new articles and posts them to Discord.
+# Runs every 10 minutes, and can be started by hand from the Actions tab.
+# Needs a repository secret named DISCORD_TOKEN (the Hard Graft bot token).
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: discord-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Post new site updates to Discord
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Post new updates to Discord
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+        run: |
+          npm install --prefix .github/scripts --no-save --no-audit --no-fund discord.js@14.16.3
+          node .github/scripts/discord-sync.mjs
+      - name: Keep the 10-minute check switched on
+        run: |
+          if [ -f .sync-heartbeat ] && [ $(( $(date +%s) - $(date -r .sync-heartbeat +%s) )) -lt 2592000 ]; then
+            echo "Heartbeat is fresh, nothing to do."
+            exit 0
+          fi
+          date -u > .sync-heartbeat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .sync-heartbeat
+          git commit -m "Keep the Discord update check switched on"
+          git push
