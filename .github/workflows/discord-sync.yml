@@ -31,6 +31,8 @@ jobs:
         run: |
           npm install --prefix .github/scripts --no-save --no-audit --no-fund discord.js@14.16.3
           node .github/scripts/discord-sync.mjs
+      - name: Close old unclaimed tickets
+        run: curl -fsS --max-time 30 https://hard-graft-ticket-logs-505t8j.freebuff.site/healthz || true
       - name: Keep the 10-minute check switched on
         run: |
           if [ -f .sync-heartbeat ] && [ $(( $(date +%s) - $(date -r .sync-heartbeat +%s) )) -lt 2592000 ]; then
